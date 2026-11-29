@@ -32,14 +32,19 @@ public enum PortOutputParser {
 
     // MARK: - port outdated
 
-    /// Parses `port outdated`. Lines look like:
+    /// Parses `port outdated`. Current MacPorts prints a table:
+    ///   `  sqlite3                        3.53.4_0 < 3.54.1_1`
+    /// Older versions used:
     ///   `  sqlite3 @3.44.0_0 (available: 3.45.0_0)`
     public static func parseOutdated(_ text: String) -> [OutdatedPort] {
-        let regex = try! NSRegularExpression(
+        let tableRegex = try! NSRegularExpression(
+            pattern: #"^\s*(\S+)\s+(\S+)\s*<\s*(\S+)\s*$"#)
+        let legacyRegex = try! NSRegularExpression(
             pattern: #"^\s*(\S+) @(\S+?)\s*\(available:\s*(\S+)\)\s*$"#)
         var result: [OutdatedPort] = []
         for raw in text.components(separatedBy: .newlines) {
-            guard let g = groups(regex, raw),
+            let match = groups(tableRegex, raw) ?? groups(legacyRegex, raw)
+            guard let g = match,
                   let name = g[1], let installed = g[2], let available = g[3]
             else { continue }
             result.append(OutdatedPort(name: name,

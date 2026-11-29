@@ -49,6 +49,24 @@ import Testing
         #expect(parsed[0].availableVersion == "3.45.0_0")
     }
 
+    @Test func parsesOutdatedTableFormat() {
+        let text = """
+        The following installed ports are outdated:
+        aom                            3.15.1_0 < 3.15.3_0
+        openssl                        3_32 < 3_33
+        sqlite3                        3.53.4_0 < 3.54.1_1
+        """
+        let parsed = PortOutputParser.parseOutdated(text)
+        #expect(parsed.count == 3)
+        guard parsed.count == 3 else { return }
+        #expect(parsed[0].name == "aom")
+        #expect(parsed[0].installedVersion == "3.15.1_0")
+        #expect(parsed[0].availableVersion == "3.15.3_0")
+        #expect(parsed[1].installedVersion == "3_32")
+        #expect(parsed[1].availableVersion == "3_33")
+        #expect(parsed[2].name == "sqlite3")
+    }
+
     @Test func parsesOutdatedNone() {
         #expect(PortOutputParser.parseOutdated("No installed ports are outdated.").isEmpty)
     }
