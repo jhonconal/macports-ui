@@ -187,7 +187,7 @@ struct AboutSheet: View {
 /// App version, hardcoded until the bundle's CFBundleShortVersionString is
 /// wired through (SPM executable has no Info.plist in debug builds).
 enum AppInfo {
-    static let version = "0.1.0"
+    static let version = "0.2.0"
 }
 
 /// Copies a command to the clipboard and opens Terminal so the user can

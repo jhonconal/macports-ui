@@ -18,7 +18,7 @@
 #          plutil, ditto, hdiutil, shasum.
 #
 # Usage:
-#   sh Scripts/make-app.sh                 # default version 0.1.0
+#   sh Scripts/make-app.sh                 # default version 0.2.0
 #   sh Scripts/make-app.sh 0.2.0          # explicit version argument
 #   VERSION=0.2.0 sh Scripts/make-app.sh  # env override
 #   ARCHS=x86_64 sh Scripts/make-app.sh   # restrict architectures (test/CI)
@@ -50,7 +50,7 @@ if [ "$#" -ge 1 ] && [ -n "${1:-}" ]; then
 elif [ -n "${VERSION:-}" ]; then
     : # env-provided
 else
-    VERSION="0.1.0"
+    VERSION="0.2.0"
 fi
 case "$VERSION" in
     *[!0-9.]*|"")

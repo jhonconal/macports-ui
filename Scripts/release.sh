@@ -44,7 +44,7 @@ if [ -n "${1:-}" ]; then
 elif [ -n "${VERSION:-}" ]; then
     :
 else
-    VERSION="0.1.0"
+    VERSION="0.2.0"
 fi
 
 case "$VERSION" in
