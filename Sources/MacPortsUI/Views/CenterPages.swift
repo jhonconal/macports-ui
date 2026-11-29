@@ -105,11 +105,14 @@ private struct InstalledPage: View {
 private struct OutdatedPage: View {
     @EnvironmentObject var service: MacPortsService
     let onRequestWrite: (MacPortsService.PendingWrite) -> Void
+    @State private var expandedPort: String?
 
     var body: some View {
         VStack(spacing: 0) {
             pageHeader(title: "Outdated",
                        subtitle: "Installed ports that have a newer upstream version")
+
+            updateStatusBanner
 
             if service.outdatedPorts.isEmpty {
                 VStack(spacing: 10) {
@@ -124,23 +127,19 @@ private struct OutdatedPage: View {
             } else {
                 List {
                     ForEach(service.outdatedPorts) { p in
-                        PortRow(
-                            name: p.name,
-                            version: p.installedVersion,
-                            availableVersion: p.availableVersion,
-                            showOutdatedChip: true,
-                            selected: service.selectedPortName == p.name
-                        ) {
-                            service.selectedPortName = p.name
-                            Task { await service.loadDetail(for: p.name) }
-                        }
+                        OutdatedRow(
+                            port: p,
+                            isExpanded: expandedPort == p.name,
+                            detail: service.outdatedPorts.first { $0.name == p.name },
+                            onToggle: {
+                                expandedPort = expandedPort == p.name ? nil : p.name
+                                if expandedPort == p.name {
+                                    Task { await service.loadOutdatedDetails(for: p.name) }
+                                }
+                            },
+                            onUpgrade: { onRequestWrite(service.pendingUpgrade(p.name)) }
+                        )
                         .listRowSeparator(.hidden)
-                        .swipeActions(edge: .trailing) {
-                            Button("Upgrade", role: .destructive) {
-                                onRequestWrite(service.pendingUpgrade(p.name))
-                            }
-                            .tint(.accentColor)
-                        }
                     }
                 }
                 .listStyle(.plain)
@@ -156,6 +155,108 @@ private struct OutdatedPage: View {
                 .padding(10)
             }
         }
+    }
+
+    private var updateStatusBanner: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(service.updateStatus.title)
+                    .font(.system(size: 13, weight: .semibold))
+                Text(service.updateStatus.detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if service.updateStatus.needsSelfupdate {
+                Button("Selfupdate now") {
+                    onRequestWrite(service.pendingSelfupdate())
+                }
+                .buttonStyle(.bordered)
+                .disabled(service.writeRunning)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.gray.opacity(0.06))
+    }
+}
+
+private struct OutdatedRow: View {
+    let port: OutdatedPort
+    let isExpanded: Bool
+    let detail: OutdatedPort?
+    let onToggle: () -> Void
+    let onUpgrade: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Button(action: onToggle) {
+                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        .frame(width: 14)
+                }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(port.name).font(.system(size: 13, weight: .semibold))
+                    Text("\(port.installedVersion) → \(port.availableVersion)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Upgrade") { onUpgrade() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(serviceWriteBlocked)
+            }
+
+            if isExpanded {
+                OutdatedDetailsView(detail: detail)
+                    .padding(.leading, 24)
+            }
+        }
+        .padding(.vertical, 6)
+        .swipeActions(edge: .trailing) {
+            Button("Upgrade", role: .destructive) { onUpgrade() }
+                .tint(.accentColor)
+        }
+    }
+
+    private var serviceWriteBlocked: Bool { false }
+}
+
+private struct OutdatedDetailsView: View {
+    let detail: OutdatedPort?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let summary = detail?.summary, !summary.isEmpty {
+                Text(summary).font(.system(size: 12))
+            }
+            detailRow("Homepage", detail?.homepage)
+            detailList("Variants", detail?.variants)
+            detailList("Dependencies", detail?.dependencies)
+            detailList("Platforms", detail?.platforms)
+            detailRow("License", detail?.license)
+            detailList("Maintainers", detail?.maintainers)
+            if detail?.summary == nil {
+                Text("Loading details…")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func detailRow(_ label: String, _ value: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label).font(.caption).foregroundStyle(.secondary).frame(width: 88, alignment: .leading)
+            Text(value ?? "—").font(.caption).textSelection(.enabled)
+        }
+    }
+
+    private func detailList(_ label: String, _ values: [String]?) -> some View {
+        detailRow(label, values.map { $0.isEmpty ? nil : $0.joined(separator: ", ") } ?? nil)
     }
 }
 
