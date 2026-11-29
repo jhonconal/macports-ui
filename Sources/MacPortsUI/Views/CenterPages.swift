@@ -120,7 +120,12 @@ private struct OutdatedPage: View {
                         .font(.system(size: 40)).foregroundStyle(.green)
                     Text("No installed ports are outdated.")
                         .foregroundStyle(.secondary)
-                    Button("Check again") { Task { await service.loadOutdated() } }
+                    Button("Check again") {
+                        Task {
+                            await service.loadOutdated()
+                            await service.loadUpdateStatus()
+                        }
+                    }
                         .buttonStyle(.bordered)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -130,7 +135,9 @@ private struct OutdatedPage: View {
                         OutdatedRow(
                             port: p,
                             isExpanded: expandedPort == p.name,
-                            detail: service.outdatedPorts.first { $0.name == p.name },
+                            detail: p,
+                            detailState: service.outdatedDetailState[p.name] ?? .idle,
+                            isWriteRunning: service.writeRunning,
                             onToggle: {
                                 expandedPort = expandedPort == p.name ? nil : p.name
                                 if expandedPort == p.name {
@@ -167,17 +174,16 @@ private struct OutdatedPage: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if service.updateStatus.needsSelfupdate {
-                Button("Selfupdate now") {
-                    onRequestWrite(service.pendingSelfupdate())
-                }
-                .buttonStyle(.bordered)
-                .disabled(service.writeRunning)
+            Button("Selfupdate now") {
+                onRequestWrite(service.pendingSelfupdate())
             }
+            .buttonStyle(.bordered)
+            .disabled(service.writeRunning)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(Color.gray.opacity(0.06))
+        .task { await service.loadUpdateStatus() }
     }
 }
 
@@ -185,6 +191,8 @@ private struct OutdatedRow: View {
     let port: OutdatedPort
     let isExpanded: Bool
     let detail: OutdatedPort?
+    let detailState: OutdatedDetailState
+    let isWriteRunning: Bool
     let onToggle: () -> Void
     let onUpgrade: () -> Void
 
@@ -207,11 +215,11 @@ private struct OutdatedRow: View {
                 Button("Upgrade") { onUpgrade() }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .disabled(serviceWriteBlocked)
+                    .disabled(isWriteRunning)
             }
 
             if isExpanded {
-                OutdatedDetailsView(detail: detail)
+                OutdatedDetailsView(detail: detail, state: detailState)
                     .padding(.leading, 24)
             }
         }
@@ -219,14 +227,14 @@ private struct OutdatedRow: View {
         .swipeActions(edge: .trailing) {
             Button("Upgrade", role: .destructive) { onUpgrade() }
                 .tint(.accentColor)
+                .disabled(isWriteRunning)
         }
     }
-
-    private var serviceWriteBlocked: Bool { false }
 }
 
 private struct OutdatedDetailsView: View {
     let detail: OutdatedPort?
+    let state: OutdatedDetailState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -239,10 +247,17 @@ private struct OutdatedDetailsView: View {
             detailList("Platforms", detail?.platforms)
             detailRow("License", detail?.license)
             detailList("Maintainers", detail?.maintainers)
-            if detail?.summary == nil {
+            switch state {
+            case .idle, .loading:
                 Text("Loading details…")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
+            case .loaded:
+                EmptyView()
+            case .failed(let message):
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

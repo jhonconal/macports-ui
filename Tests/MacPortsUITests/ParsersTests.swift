@@ -127,6 +127,9 @@ import Testing
         #expect(d.extractDeps == ["xz"])
         #expect(d.buildDeps == ["pkgconfig"])
         #expect(d.libraryDeps.contains("zlib"))
+        #expect(d.platforms == ["darwin", "freebsd"])
+        #expect(d.license == "Curl")
+        #expect(d.maintainers == ["Email: ryandesign@macports.org"])
         #expect(d.summary.contains("client to get documents"))
     }
 

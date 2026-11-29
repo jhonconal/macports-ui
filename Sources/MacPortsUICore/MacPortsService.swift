@@ -2,6 +2,13 @@ import Foundation
 import Combine
 
 /// Human-readable freshness of the local MacPorts ports tree.
+public enum OutdatedDetailState: Equatable, Sendable {
+    case idle
+    case loading
+    case loaded
+    case failed(String)
+}
+
 public struct UpdateStatus: Sendable {
     public let title: String
     public let detail: String
@@ -44,6 +51,7 @@ public final class MacPortsService: ObservableObject {
     // Read state
     @Published public var installedPorts: [InstalledPort] = []
     @Published public var outdatedPorts: [OutdatedPort] = []
+    @Published public var outdatedDetailState: [String: OutdatedDetailState] = [:]
     @Published public var searchResults: [SearchHit] = []
     @Published public var detail: PortDetail?
     @Published public var diskUsageBytes: Int64?
@@ -138,10 +146,35 @@ public final class MacPortsService: ObservableObject {
     @discardableResult
     public func loadOutdated() async -> [OutdatedPort] {
         guard let r = await runAndLog(["outdated"]) else {
-            outdatedPorts = []; return []
+            applyOutdatedPorts([])
+            return []
         }
-        outdatedPorts = PortOutputParser.parseOutdated(r.stdout)
+        applyOutdatedPorts(PortOutputParser.parseOutdated(r.stdout))
         return outdatedPorts
+    }
+
+    /// Replaces the outdated list while preserving details and load state for
+    /// ports that are still outdated. Called after every `port outdated` parse
+    /// so a refresh never leaves an expanded row stuck on “Loading…".
+    public func applyOutdatedPorts(_ fresh: [OutdatedPort]) {
+        let previous = Dictionary(uniqueKeysWithValues: outdatedPorts.map { ($0.name, $0) })
+        var state: [String: OutdatedDetailState] = [:]
+        let names = Set(fresh.map(\.name))
+        let merged = fresh.map { p -> OutdatedPort in
+            guard let old = previous[p.name] else { return p }
+            var p = p
+            p.summary = old.summary
+            p.homepage = old.homepage
+            p.variants = old.variants
+            p.dependencies = old.dependencies
+            p.platforms = old.platforms
+            p.license = old.license
+            p.maintainers = old.maintainers
+            state[p.name] = outdatedDetailState[p.name] ?? .idle
+            return p
+        }
+        outdatedPorts = merged
+        outdatedDetailState = state.filter { names.contains($0.key) }
     }
 
     @discardableResult
@@ -153,9 +186,13 @@ public final class MacPortsService: ObservableObject {
 
     @discardableResult
     public func loadOutdatedDetails(for name: String) async -> PortDetail? {
+        outdatedDetailState[name] = .loading
         guard let r = await runAndLog(["-q", "info", name]),
               let d = PortOutputParser.parseInfo(r.stdout)
-        else { return nil }
+        else {
+            outdatedDetailState[name] = .failed("Could not load details for \(name).")
+            return nil
+        }
         guard let idx = outdatedPorts.firstIndex(where: { $0.name == name }) else { return d }
         outdatedPorts[idx].summary = d.summary.isEmpty ? nil : d.summary
         outdatedPorts[idx].homepage = d.homepage
@@ -164,6 +201,7 @@ public final class MacPortsService: ObservableObject {
         outdatedPorts[idx].platforms = d.platforms
         outdatedPorts[idx].license = d.license
         outdatedPorts[idx].maintainers = d.maintainers
+        outdatedDetailState[name] = .loaded
         return d
     }
 
