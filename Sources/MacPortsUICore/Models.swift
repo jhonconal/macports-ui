@@ -78,6 +78,9 @@ public struct PortDetail: Hashable {
     public let subports: [String]
     public let variantsEnabled: [String]
     public let variantsAll: [String]
+    public let platforms: [String]
+    public let license: String?
+    public let maintainers: [String]
     public let extractDeps: [String]
     public let buildDeps: [String]
     public let libraryDeps: [String]
@@ -89,11 +92,13 @@ public struct PortDetail: Hashable {
 
     public init(name: String, version: String, categories: [String], summary: String,
                 homepage: String?, subports: [String], variantsEnabled: [String],
-                variantsAll: [String], extractDeps: [String], buildDeps: [String],
+                variantsAll: [String], platforms: [String] = [], license: String? = nil,
+                maintainers: [String] = [], extractDeps: [String], buildDeps: [String],
                 libraryDeps: [String], runtimeDeps: [String] = []) {
         self.name = name; self.version = version; self.categories = categories
         self.summary = summary; self.homepage = homepage; self.subports = subports
         self.variantsEnabled = variantsEnabled; self.variantsAll = variantsAll
+        self.platforms = platforms; self.license = license; self.maintainers = maintainers
         self.extractDeps = extractDeps; self.buildDeps = buildDeps
         self.libraryDeps = libraryDeps; self.runtimeDeps = runtimeDeps
     }

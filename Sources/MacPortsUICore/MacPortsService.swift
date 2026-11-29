@@ -1,6 +1,34 @@
 import Foundation
 import Combine
 
+/// Human-readable freshness of the local MacPorts ports tree.
+public struct UpdateStatus: Sendable {
+    public let title: String
+    public let detail: String
+    public let needsSelfupdate: Bool
+
+    public init(title: String, detail: String, needsSelfupdate: Bool) {
+        self.title = title; self.detail = detail; self.needsSelfupdate = needsSelfupdate
+    }
+
+    public static func evaluate(daysSinceSelfupdate: Double?) -> UpdateStatus {
+        guard let days = daysSinceSelfupdate else {
+            return UpdateStatus(title: "Ports tree age unknown",
+                                detail: "Last selfupdate time is unknown; run selfupdate to refresh the local port definitions.",
+                                needsSelfupdate: true)
+        }
+        let intDays = Int(days)
+        if days < 30 {
+            return UpdateStatus(title: "Ports tree is up to date",
+                                detail: "Last selfupdate \(intDays) day\(intDays == 1 ? "" : "s") ago.",
+                                needsSelfupdate: false)
+        }
+        return UpdateStatus(title: "Ports tree is \(intDays) days old",
+                            detail: "The local port definitions may be stale; run selfupdate before upgrading.",
+                            needsSelfupdate: true)
+    }
+}
+
 /// Drives the UI. Shells out to MacPorts for reads, uses a
 /// `PrivilegeExecutor` for writes, parses output, and exposes publishable
 /// state. Read operations run without elevation; write operations are gated
@@ -21,6 +49,7 @@ public final class MacPortsService: ObservableObject {
     @Published public var diskUsageBytes: Int64?
     @Published public var selectedPortName: String?
     @Published public var macportsVersion: String?
+    @Published public var updateStatus: UpdateStatus = .evaluate(daysSinceSelfupdate: nil)
     @Published public var isMacPortsAvailable: Bool = MacPortsLocator.isPortInstalled
     @Published public var isLoadingInstalled = false
     @Published public var isSearching = false
@@ -80,7 +109,10 @@ public final class MacPortsService: ObservableObject {
             // The "check outdated on launch" preference is honored here: when
             // the user has turned it off we skip the (network-free but still
             // non-trivial) `port outdated` sweep.
-            if settings.autoRefreshOutdated { await loadOutdated() }
+            if settings.autoRefreshOutdated {
+                await loadOutdated()
+                await loadUpdateStatus()
+            }
             await loadGraph()
         }
     }
@@ -110,6 +142,29 @@ public final class MacPortsService: ObservableObject {
         }
         outdatedPorts = PortOutputParser.parseOutdated(r.stdout)
         return outdatedPorts
+    }
+
+    @discardableResult
+    public func loadUpdateStatus() async -> UpdateStatus {
+        let days = await Task.detached { DoctorProbes.daysSinceSelfupdate() }.value
+        updateStatus = UpdateStatus.evaluate(daysSinceSelfupdate: days)
+        return updateStatus
+    }
+
+    @discardableResult
+    public func loadOutdatedDetails(for name: String) async -> PortDetail? {
+        guard let r = await runAndLog(["-q", "info", name]),
+              let d = PortOutputParser.parseInfo(r.stdout)
+        else { return nil }
+        guard let idx = outdatedPorts.firstIndex(where: { $0.name == name }) else { return d }
+        outdatedPorts[idx].summary = d.summary.isEmpty ? nil : d.summary
+        outdatedPorts[idx].homepage = d.homepage
+        outdatedPorts[idx].variants = d.variantsEnabled.isEmpty ? d.variantsAll : d.variantsEnabled
+        outdatedPorts[idx].dependencies = d.allDependencies
+        outdatedPorts[idx].platforms = d.platforms
+        outdatedPorts[idx].license = d.license
+        outdatedPorts[idx].maintainers = d.maintainers
+        return d
     }
 
     @discardableResult
@@ -180,8 +235,9 @@ public final class MacPortsService: ObservableObject {
                      display: privilege.displayCommand(["upgrade", name], mode: privilegeMode))
     }
     public func pendingUpgradeAll() -> PendingWrite {
-        PendingWrite(title: "Upgrade all outdated ports", args: ["upgrade", "--all"],
-                     display: privilege.displayCommand(["upgrade", "--all"], mode: privilegeMode))
+        let args = ["upgrade", "outdated"]
+        return PendingWrite(title: "Upgrade all outdated ports", args: args,
+                            display: privilege.displayCommand(args, mode: privilegeMode))
     }
     public func pendingSelfupdate() -> PendingWrite {
         PendingWrite(title: "Selfupdate MacPorts", args: ["selfupdate"],
@@ -281,6 +337,7 @@ public final class MacPortsService: ObservableObject {
         if outcome.success {
             await loadInstalled()
             await loadOutdated()
+            await loadUpdateStatus()
         }
         return outcome
     }

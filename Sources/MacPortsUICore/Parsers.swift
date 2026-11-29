@@ -96,6 +96,8 @@ public enum PortOutputParser {
         var variantsEnabled: [String] = []
         var extract: [String] = [], build: [String] = [], lib: [String] = [], runtime: [String] = []
         var homepage: String?
+        var platforms: [String] = [], license: String?
+        var maintainers: [String] = []
         var summaryLines: [String] = []
         var inDescription = false
 
@@ -139,9 +141,14 @@ public enum PortOutputParser {
                 lib = list(tail(line, "Library Dependencies:"))
             case line.hasPrefix("Runtime Dependencies:"):
                 runtime = list(tail(line, "Runtime Dependencies:"))
-            case line.hasPrefix("Platforms:"),
-                 line.hasPrefix("License:"),
-                 line.hasPrefix("Maintainers:"):
+            case line.hasPrefix("Platforms:"):
+                platforms = list(tail(line, "Platforms:"))
+                inDescription = false
+            case line.hasPrefix("License:"):
+                license = tail(line, "License:")
+                inDescription = false
+            case line.hasPrefix("Maintainers:"):
+                maintainers = list(tail(line, "Maintainers:"))
                 inDescription = false
             default:
                 if inDescription && !line.isEmpty {
@@ -155,6 +162,7 @@ public enum PortOutputParser {
                           summary: summaryLines.joined(separator: " "),
                           homepage: homepage, subports: subports,
                           variantsEnabled: variantsEnabled, variantsAll: variantsAll,
+                          platforms: platforms, license: license, maintainers: maintainers,
                           extractDeps: extract, buildDeps: build, libraryDeps: lib,
                           runtimeDeps: runtime)
     }
