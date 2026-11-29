@@ -94,7 +94,7 @@ public enum PortOutputParser {
         var subports: [String] = []
         var variantsAll: [String] = []
         var variantsEnabled: [String] = []
-        var extract: [String] = [], build: [String] = [], lib: [String] = []
+        var extract: [String] = [], build: [String] = [], lib: [String] = [], runtime: [String] = []
         var homepage: String?
         var summaryLines: [String] = []
         var inDescription = false
@@ -137,6 +137,8 @@ public enum PortOutputParser {
                 build = list(tail(line, "Build Dependencies:"))
             case line.hasPrefix("Library Dependencies:"):
                 lib = list(tail(line, "Library Dependencies:"))
+            case line.hasPrefix("Runtime Dependencies:"):
+                runtime = list(tail(line, "Runtime Dependencies:"))
             case line.hasPrefix("Platforms:"),
                  line.hasPrefix("License:"),
                  line.hasPrefix("Maintainers:"):
@@ -153,7 +155,8 @@ public enum PortOutputParser {
                           summary: summaryLines.joined(separator: " "),
                           homepage: homepage, subports: subports,
                           variantsEnabled: variantsEnabled, variantsAll: variantsAll,
-                          extractDeps: extract, buildDeps: build, libraryDeps: lib)
+                          extractDeps: extract, buildDeps: build, libraryDeps: lib,
+                          runtimeDeps: runtime)
     }
 
     /// Strips the optional `[+]` marker from a variant token.

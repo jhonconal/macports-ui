@@ -130,6 +130,37 @@ import Testing
         #expect(d.summary.contains("client to get documents"))
     }
 
+    @Test func parsesRuntimeDependencies() throws {
+        let text = """
+        py314-docutils @0.23 (python, textproc)
+        Build Dependencies:   py314-build, py314-installer, py314-flit_core
+        Library Dependencies: python314
+        Runtime Dependencies: py314-roman, docutils_select
+        """
+        let d = try #require(PortOutputParser.parseInfo(text))
+        #expect(d.runtimeDeps == ["py314-roman", "docutils_select"])
+    }
+
+    @Test func parsesOutdatedDetailFields() {
+        let port = OutdatedPort(name: "curl",
+                               installedVersion: "8.22.0_0",
+                               availableVersion: "8.23.0_2",
+                               summary: "Tool for transferring files",
+                               homepage: "https://curl.se",
+                               variants: ["ssl"],
+                               dependencies: ["openssl"],
+                               platforms: ["darwin"],
+                               license: "Curl",
+                               maintainers: ["ryandesign@macports.org"])
+        #expect(port.summary == "Tool for transferring files")
+        #expect(port.homepage == "https://curl.se")
+        #expect(port.variants == ["ssl"])
+        #expect(port.dependencies == ["openssl"])
+        #expect(port.platforms == ["darwin"])
+        #expect(port.license == "Curl")
+        #expect(port.maintainers == ["ryandesign@macports.org"])
+    }
+
     @Test func variantBaseStripsMarker() {
         #expect(PortOutputParser.variantBase("[+]ssl") == "ssl")
         #expect(PortOutputParser.variantBase("universal") == "universal")

@@ -24,17 +24,32 @@ public struct InstalledPort: Identifiable, Hashable {
     }
 }
 
-/// An outdated port (from `port outdated`).
+/// An outdated port (from `port outdated`, with optional details from `port info`).
 public struct OutdatedPort: Identifiable, Hashable {
     public let name: String
     public let installedVersion: String
     public let availableVersion: String
+    public var summary: String?
+    public var homepage: String?
+    public var variants: [String]
+    public var dependencies: [String]
+    public var platforms: [String]
+    public var license: String?
+    public var maintainers: [String]
 
     public var id: String { name }
 
-    public init(name: String, installedVersion: String, availableVersion: String) {
+    public init(name: String, installedVersion: String, availableVersion: String,
+                summary: String? = nil, homepage: String? = nil,
+                variants: [String] = [], dependencies: [String] = [],
+                platforms: [String] = [], license: String? = nil,
+                maintainers: [String] = []) {
         self.name = name; self.installedVersion = installedVersion
         self.availableVersion = availableVersion
+        self.summary = summary; self.homepage = homepage
+        self.variants = variants; self.dependencies = dependencies
+        self.platforms = platforms; self.license = license
+        self.maintainers = maintainers
     }
 }
 
@@ -66,20 +81,21 @@ public struct PortDetail: Hashable {
     public let extractDeps: [String]
     public let buildDeps: [String]
     public let libraryDeps: [String]
+    public let runtimeDeps: [String]
 
     public var allDependencies: [String] {
-        (extractDeps + buildDeps + libraryDeps).uniqued()
+        (extractDeps + buildDeps + libraryDeps + runtimeDeps).uniqued()
     }
 
     public init(name: String, version: String, categories: [String], summary: String,
                 homepage: String?, subports: [String], variantsEnabled: [String],
                 variantsAll: [String], extractDeps: [String], buildDeps: [String],
-                libraryDeps: [String]) {
+                libraryDeps: [String], runtimeDeps: [String] = []) {
         self.name = name; self.version = version; self.categories = categories
         self.summary = summary; self.homepage = homepage; self.subports = subports
         self.variantsEnabled = variantsEnabled; self.variantsAll = variantsAll
         self.extractDeps = extractDeps; self.buildDeps = buildDeps
-        self.libraryDeps = libraryDeps
+        self.libraryDeps = libraryDeps; self.runtimeDeps = runtimeDeps
     }
 }
 
